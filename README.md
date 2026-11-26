@@ -1,5 +1,9 @@
 # crossover
 
+[![CI](https://img.shields.io/github/actions/workflow/status/solaegis/crossover/ci.yaml?branch=main&label=CI)](https://github.com/solaegis/crossover/actions/workflows/ci.yaml)
+[![Platform](https://img.shields.io/badge/platform-macOS-black)](https://github.com/solaegis/crossover)
+[![Shell](https://img.shields.io/badge/shell-Bash-4EAA25?logo=gnubash&logoColor=white)](https://github.com/solaegis/crossover)
+
 Bash scripts for **CodeWeavers CrossOver** bottles on macOS. Each **recipe** (subcommand) automates what it can and documents the GUI steps for the rest.
 
 ## Recipes
@@ -179,8 +183,8 @@ tests/
 | `task eso:doctor` | Strict ESO bottle health check |
 | `task eso:paths` | Resolved Mac/Windows/bottle paths |
 | `task eso:status` | Bottle process status (eso64 / TTC / steam; argv + lsof-scoped) |
-| `task eso:start` | Start Steam + ESO (`-applaunch 306130`) + TTC (detached) |
-| `task eso:stop` | Clean bottle exit (`-- --keep-steam` for softer quit) |
+| `task eso:start` | Start Steam + ESO (`-applaunch 306130`) + TTC (detached); awake on; Focus → Do Not Disturb via [macctl](https://github.com/solaegis/macctl) (soft-fail) |
+| `task eso:stop` | Clean bottle exit (`-- --keep-steam` for softer quit); awake off; restore prior Focus via macctl stack |
 | `task eso:launch:minion` | Launch native Minion.app (macOS) |
 | `task eso:launch:ttc` | Launch Tamriel Trade Centre Client only |
 | `task eso:fix-ttc-net` | Pin TTC hosts + probe host/Wine DNS (ErrorLog) |

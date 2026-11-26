@@ -92,6 +92,11 @@ export -f \
   eso_stop \
   eso_awake_on \
   eso_awake_off \
+  eso_focus_dnd_on \
+  eso_focus_restore \
+  eso_betterdisplay_app_path \
+  eso_betterdisplay_running \
+  eso_ensure_betterdisplay \
   eso_launch_ttc \
   eso_launch_game \
   eso_ttc_hosts_apply \

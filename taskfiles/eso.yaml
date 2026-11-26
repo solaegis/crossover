@@ -10,6 +10,8 @@ vars:
   # Recipe default bottle (matches ties/eso_steam.tie <name>). Do not set
   # CROSSOVER_BOTTLE at include/file env — it collides with dune.yaml and leaks.
   ESO_BOTTLE: "The Elder Scrolls Online (Steam)"
+  # Odyssey G95NC display preset switcher (BetterDisplay); skipped when absent.
+  G95NC_MODE: "{{.HOME}}/bin/g95nc-mode"
 
 tasks:
   setup:
@@ -43,10 +45,14 @@ tasks:
       - '{{.CROSSOVER_CLI}} eso status'
 
   start:
-    desc: Start Steam + ESO (-applaunch) + TTC detached; then task eso:stop when done
+    desc: Ensure play session (Steam/ESO + TTC); skips pieces already up per eso status; then task eso:stop when done
     env:
       CROSSOVER_BOTTLE: "{{.ESO_BOTTLE}}"
     cmds:
+      - cmd: bash "{{.REPO_ROOT}}/scripts/eso/ensure-betterdisplay.sh"
+        ignore_error: true
+      - cmd: '[ ! -x "{{.G95NC_MODE}}" ] || "{{.G95NC_MODE}}" game'
+        ignore_error: true
       - '{{.CROSSOVER_CLI}} eso start'
 
   stop:
@@ -55,6 +61,8 @@ tasks:
       CROSSOVER_BOTTLE: "{{.ESO_BOTTLE}}"
     cmds:
       - '{{.CROSSOVER_CLI}} eso stop {{.CLI_ARGS}}'
+      - cmd: '[ ! -x "{{.G95NC_MODE}}" ] || "{{.G95NC_MODE}}" work'
+        ignore_error: true
 
   "launch:minion":
     desc: Launch native Minion.app (macOS)

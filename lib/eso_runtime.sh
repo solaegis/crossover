@@ -186,6 +186,103 @@ eso_awake_on() {
   fi
 }
 
+# macctl Focus mode for play sessions (override with ESO_FOCUS_DND_MODE).
+: "${ESO_FOCUS_DND_MODE:=com.apple.donotdisturb.mode.default}"
+
+# Push current Focus onto macctl's restore stack and activate Do Not Disturb.
+# Soft-fail like awake: missing macctl or activate failure never aborts start.
+eso_focus_dnd_on() {
+  if [[ "$(uname -s)" != "Darwin" ]]; then
+    return 0
+  fi
+  if ! command -v macctl >/dev/null 2>&1; then
+    return 0
+  fi
+  if macctl focus mode activate "${ESO_FOCUS_DND_MODE}" >/dev/null 2>&1; then
+    log_info "focus: Do Not Disturb on"
+  else
+    log_warn "focus: could not activate Do Not Disturb (macctl)"
+  fi
+}
+
+# Pop macctl's Focus restore stack (prior mode, or clear if none was active).
+# Soft-fail: missing macctl, empty stack, or restore failure never aborts quit.
+eso_focus_restore() {
+  if [[ "$(uname -s)" != "Darwin" ]]; then
+    return 0
+  fi
+  if ! command -v macctl >/dev/null 2>&1; then
+    return 0
+  fi
+  if macctl focus stack restore >/dev/null 2>&1; then
+    log_info "focus: restored prior mode"
+  else
+    log_warn "focus: could not restore prior mode (macctl)"
+  fi
+}
+
+# BetterDisplay.app path for g95nc-mode (task eso:start). Override with
+# ESO_BETTERDISPLAY_APP (tests + non-standard install); empty/missing = skip.
+eso_betterdisplay_app_path() {
+  local candidate
+  if [[ -n "${ESO_BETTERDISPLAY_APP:-}" ]]; then
+    if [[ -d "${ESO_BETTERDISPLAY_APP}" ]]; then
+      printf '%s\n' "${ESO_BETTERDISPLAY_APP}"
+      return 0
+    fi
+    return 1
+  fi
+  for candidate in \
+    "/Applications/BetterDisplay.app" \
+    "${HOME}/Applications/BetterDisplay.app"; do
+    if [[ -d "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+eso_betterdisplay_running() {
+  pgrep -qx BetterDisplay >/dev/null 2>&1
+}
+
+# Start BetterDisplay if installed and not running (macOS). No-op otherwise;
+# never fails the play-session start (g95nc-mode still ignore_error).
+eso_ensure_betterdisplay() {
+  local app wait_sec settle_sec deadline now
+  if [[ "$(uname -s)" != "Darwin" ]]; then
+    return 0
+  fi
+  if ! app="$(eso_betterdisplay_app_path)"; then
+    return 0
+  fi
+  if eso_betterdisplay_running; then
+    return 0
+  fi
+
+  wait_sec="${ESO_BETTERDISPLAY_WAIT_SEC:-15}"
+  settle_sec="${ESO_BETTERDISPLAY_SETTLE_SEC:-1}"
+  log_info "Starting BetterDisplay"
+  if ! open -g -a "$app"; then
+    log_warn "Could not start BetterDisplay"
+    return 0
+  fi
+
+  deadline=$(($(date +%s) + wait_sec))
+  while ! eso_betterdisplay_running; do
+    now="$(date +%s)"
+    if [[ "$now" -ge "$deadline" ]]; then
+      log_warn "BetterDisplay did not become ready"
+      return 0
+    fi
+    sleep 0.5
+  done
+  if [[ "${settle_sec}" -gt 0 ]]; then
+    sleep "${settle_sec}"
+  fi
+}
+
 eso_launch_ttc() {
   local exe wine
   eso_ensure_bottle_env
@@ -205,9 +302,40 @@ eso_launch_ttc() {
     "${ESO_TTC_WIN_EXE}" "$@"
 }
 
-# Detached Steam (-applaunch ESO) + TTC for a play session (returns immediately; use eso_stop / eso quit to exit).
+# Detached Steam -applaunch for eso_start (Task/shell exit must not SIGHUP children).
+_eso_start_applaunch_detached() {
+  local wine cx_app
+  wine="$(crossover_wine_bin)" || return 1
+  cx_app="$(eso_steam_cx_app)"
+  log_info "Launching Steam + ESO (detached, -applaunch ${ESO_STEAM_APPID})"
+  nohup "$wine" --bottle "${CROSSOVER_BOTTLE}" --cx-app "$cx_app" \
+    -applaunch "${ESO_STEAM_APPID}" \
+    </dev/null >/dev/null 2>&1 &
+  disown 2>/dev/null || true
+}
+
+# Detached TTC for eso_start (Mac helper preferred; wine fallback).
+_eso_start_ttc_detached() {
+  local wine helper
+  wine="$(crossover_wine_bin)" || return 1
+  helper="$(eso_ttc_mac_helper_app)"
+  if [[ "$(uname -s)" == "Darwin" && -d "$helper" ]]; then
+    log_info "Launching Tamriel Trade Centre Client (Mac helper: $helper)"
+    open -a "$helper"
+  else
+    log_info "Launching Tamriel Trade Centre Client (detached wine)"
+    nohup "$wine" --bottle "${CROSSOVER_BOTTLE}" --check \
+      --workdir "${ESO_TTC_WIN_WORKDIR}" \
+      "${ESO_TTC_WIN_EXE}" \
+      </dev/null >/dev/null 2>&1 &
+    disown 2>/dev/null || true
+  fi
+}
+
+# Ensure play session: awake on; launch Steam/ESO and/or TTC only when status shows them missing.
+# One status snapshot, then return immediately (no wait-until-ready). Use eso_stop / eso quit to exit.
 eso_start() {
-  local wine cx_app exe helper
+  local wine exe lines eso_n ttc_n launched_eso=0 launched_ttc=0
   eso_ensure_bottle_env
 
   if ! crossover_bottle_exists; then
@@ -223,33 +351,35 @@ eso_start() {
     return 1
   fi
 
-  cx_app="$(eso_steam_cx_app)"
+  lines="$(crossover_bottle_process_lines 2>/dev/null || true)"
+  eso_n="$(eso_status_match_count 'eso64' "$lines")"
+  ttc_n="$(eso_status_match_count 'TamrielTradeCentre|Client\.exe' "$lines")"
+
   log_info "=== eso start (bottle: ${CROSSOVER_BOTTLE}) ==="
   eso_awake_on
+  eso_focus_dnd_on
 
-  # nohup + redirect: Task/shell exit must not SIGHUP Steam/ESO/TTC children.
-  # -applaunch starts Steam if needed, then launches ESO (AppID).
-  log_info "Launching Steam + ESO (detached, -applaunch ${ESO_STEAM_APPID})"
-  nohup "$wine" --bottle "${CROSSOVER_BOTTLE}" --cx-app "$cx_app" \
-    -applaunch "${ESO_STEAM_APPID}" \
-    </dev/null >/dev/null 2>&1 &
-  disown 2>/dev/null || true
-
-  # Prefer CrossOver Mac helper so TTC is LaunchServices-detached (survives task exit).
-  helper="$(eso_ttc_mac_helper_app)"
-  if [[ "$(uname -s)" == "Darwin" && -d "$helper" ]]; then
-    log_info "Launching Tamriel Trade Centre Client (Mac helper: $helper)"
-    open -a "$helper"
+  if [[ "$eso_n" -eq 0 ]]; then
+    _eso_start_applaunch_detached
+    launched_eso=1
   else
-    log_info "Launching Tamriel Trade Centre Client (detached wine)"
-    nohup "$wine" --bottle "${CROSSOVER_BOTTLE}" --check \
-      --workdir "${ESO_TTC_WIN_WORKDIR}" \
-      "${ESO_TTC_WIN_EXE}" \
-      </dev/null >/dev/null 2>&1 &
-    disown 2>/dev/null || true
+    log_info "ESO already running (eso64=${eso_n}); skipping -applaunch"
   fi
 
-  log_info "Steam + ESO + TTC started — when done: task eso:stop"
+  if [[ "$ttc_n" -eq 0 ]]; then
+    _eso_start_ttc_detached
+    launched_ttc=1
+  else
+    log_info "TTC already running (ttc_client=${ttc_n}); skipping TTC launch"
+  fi
+
+  if [[ "$launched_eso" -eq 0 && "$launched_ttc" -eq 0 ]]; then
+    log_info "Steam + ESO + TTC already running — when done: task eso:stop"
+  elif [[ "$launched_eso" -eq 1 && "$launched_ttc" -eq 1 ]]; then
+    log_info "Steam + ESO + TTC started — when done: task eso:stop"
+  else
+    log_info "Play session ensured — when done: task eso:stop"
+  fi
   log_info "Status: task eso:status"
 }
 
@@ -332,6 +462,7 @@ eso_quit_game_only() {
   sleep 1
   eso_clear_ttc_lock
   eso_awake_off
+  eso_focus_restore
 }
 
 eso_quit_full() {
@@ -360,6 +491,7 @@ eso_quit_full() {
   fi
   eso_clear_ttc_lock
   eso_awake_off
+  eso_focus_restore
 }
 
 eso_quit() {

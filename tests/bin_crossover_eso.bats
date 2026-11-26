@@ -118,9 +118,10 @@ setup() {
     crossover_bottle_process_lines() { return 0; }
     crossover_wineserver_running() { return 1; }
     eso_awake_off() { return 0; }
+    eso_focus_restore() { return 0; }
     export -f crossover_wine_bin crossover_wineboot_end crossover_wineserver_kill
     export -f crossover_bottle_kill_host_procs crossover_taskkill
-    export -f crossover_bottle_process_lines crossover_wineserver_running eso_awake_off
+    export -f crossover_bottle_process_lines crossover_wineserver_running eso_awake_off eso_focus_restore
     eso_quit
   '
   [ "$status" -eq 0 ]
@@ -155,12 +156,14 @@ setup() {
     source "'"${REPO_ROOT}"'/lib/eso_paths.sh"
     source "'"${REPO_ROOT}"'/lib/eso_runtime.sh"
     crossover_wine_bin() { printf "%s\n" "/bin/true"; }
+    crossover_bottle_process_lines() { return 0; }
     eso_awake_on() { return 0; }
+    eso_focus_dnd_on() { return 0; }
     open() { printf "%s\n" "$*" >>"${OPEN_LOG}"; }
     # Record wine argv synchronously (eso_start backgrounds nohup … &).
     nohup() { printf "%s\n" "$*" >>"${WINE_LOG}"; }
     disown() { return 0; }
-    export -f crossover_wine_bin eso_awake_on open nohup disown
+    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on eso_focus_dnd_on open nohup disown
     eso_start
   '
   [ "$status" -eq 0 ]
@@ -174,6 +177,129 @@ setup() {
   else
     [[ "$output" == *"detached wine"* ]]
   fi
+}
+
+@test "crossover eso start skips launches when eso and ttc already running" {
+  local mac="${BATS_TEST_TMPDIR}/mac/AddOns"
+  local bottle_root="${BATS_TEST_TMPDIR}/Library/Application Support/CrossOver/Bottles/Elder Scrolls"
+  local open_log="${BATS_TEST_TMPDIR}/open.log"
+  local wine_log="${BATS_TEST_TMPDIR}/wine.log"
+  mkdir -p "${mac}/TamrielTradeCentre/Client" "${bottle_root}/drive_c/Program Files (x86)/Steam"
+  mkdir -p "${BATS_TEST_TMPDIR}/Applications/CrossOver/Tamriel Trade Centre Client.app"
+  : >"${mac}/TamrielTradeCentre/Client/Client.exe"
+  : >"${bottle_root}/drive_c/Program Files (x86)/Steam/steam.exe"
+  : >"$wine_log"
+  : >"$open_log"
+  export ESO_MAC_ADDONS="${mac}"
+  export HOME="${BATS_TEST_TMPDIR}"
+  export CROSSOVER_BOTTLE="Elder Scrolls"
+
+  run env CROSSOVER_BOTTLE="Elder Scrolls" ESO_MAC_ADDONS="${mac}" HOME="${BATS_TEST_TMPDIR}" \
+    OPEN_LOG="${open_log}" WINE_LOG="${wine_log}" bash -c '
+    source "'"${REPO_ROOT}"'/lib/common.sh"
+    source "'"${REPO_ROOT}"'/lib/log.sh"
+    source "'"${REPO_ROOT}"'/lib/crossover.sh"
+    source "'"${REPO_ROOT}"'/lib/eso_paths.sh"
+    source "'"${REPO_ROOT}"'/lib/eso_runtime.sh"
+    crossover_wine_bin() { printf "%s\n" "/bin/true"; }
+    crossover_bottle_process_lines() {
+      printf "%s\n" "/path/eso64.exe" "/path/TamrielTradeCentre/Client/Client.exe"
+    }
+    eso_awake_on() { return 0; }
+    eso_focus_dnd_on() { return 0; }
+    open() { printf "%s\n" "$*" >>"${OPEN_LOG}"; }
+    nohup() { printf "%s\n" "$*" >>"${WINE_LOG}"; }
+    disown() { return 0; }
+    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on eso_focus_dnd_on open nohup disown
+    eso_start
+  '
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"already running"* ]]
+  [[ ! -s "$wine_log" ]]
+  [[ ! -s "$open_log" ]]
+}
+
+@test "crossover eso start launches only ttc when eso already running" {
+  local mac="${BATS_TEST_TMPDIR}/mac/AddOns"
+  local bottle_root="${BATS_TEST_TMPDIR}/Library/Application Support/CrossOver/Bottles/Elder Scrolls"
+  local open_log="${BATS_TEST_TMPDIR}/open.log"
+  local wine_log="${BATS_TEST_TMPDIR}/wine.log"
+  mkdir -p "${mac}/TamrielTradeCentre/Client" "${bottle_root}/drive_c/Program Files (x86)/Steam"
+  mkdir -p "${BATS_TEST_TMPDIR}/Applications/CrossOver/Tamriel Trade Centre Client.app"
+  : >"${mac}/TamrielTradeCentre/Client/Client.exe"
+  : >"${bottle_root}/drive_c/Program Files (x86)/Steam/steam.exe"
+  : >"$wine_log"
+  export ESO_MAC_ADDONS="${mac}"
+  export HOME="${BATS_TEST_TMPDIR}"
+  export CROSSOVER_BOTTLE="Elder Scrolls"
+
+  run env CROSSOVER_BOTTLE="Elder Scrolls" ESO_MAC_ADDONS="${mac}" HOME="${BATS_TEST_TMPDIR}" \
+    OPEN_LOG="${open_log}" WINE_LOG="${wine_log}" bash -c '
+    source "'"${REPO_ROOT}"'/lib/common.sh"
+    source "'"${REPO_ROOT}"'/lib/log.sh"
+    source "'"${REPO_ROOT}"'/lib/crossover.sh"
+    source "'"${REPO_ROOT}"'/lib/eso_paths.sh"
+    source "'"${REPO_ROOT}"'/lib/eso_runtime.sh"
+    crossover_wine_bin() { printf "%s\n" "/bin/true"; }
+    crossover_bottle_process_lines() { printf "%s\n" "/path/eso64.exe"; }
+    eso_awake_on() { return 0; }
+    eso_focus_dnd_on() { return 0; }
+    open() { printf "%s\n" "$*" >>"${OPEN_LOG}"; }
+    nohup() { printf "%s\n" "$*" >>"${WINE_LOG}"; }
+    disown() { return 0; }
+    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on eso_focus_dnd_on open nohup disown
+    eso_start
+  '
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"skipping -applaunch"* ]]
+  [[ ! -s "$wine_log" ]] || ! grep -q -- '-applaunch' "$wine_log"
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    [[ -s "$open_log" ]]
+  else
+    [[ "$output" == *"detached wine"* ]]
+    grep -q -- 'Client.exe' "$wine_log" || grep -q -- 'TamrielTradeCentre' "$wine_log"
+  fi
+}
+
+@test "crossover eso start launches only applaunch when ttc already running" {
+  local mac="${BATS_TEST_TMPDIR}/mac/AddOns"
+  local bottle_root="${BATS_TEST_TMPDIR}/Library/Application Support/CrossOver/Bottles/Elder Scrolls"
+  local open_log="${BATS_TEST_TMPDIR}/open.log"
+  local wine_log="${BATS_TEST_TMPDIR}/wine.log"
+  mkdir -p "${mac}/TamrielTradeCentre/Client" "${bottle_root}/drive_c/Program Files (x86)/Steam"
+  mkdir -p "${BATS_TEST_TMPDIR}/Applications/CrossOver/Tamriel Trade Centre Client.app"
+  : >"${mac}/TamrielTradeCentre/Client/Client.exe"
+  : >"${bottle_root}/drive_c/Program Files (x86)/Steam/steam.exe"
+  : >"$wine_log"
+  : >"$open_log"
+  export ESO_MAC_ADDONS="${mac}"
+  export HOME="${BATS_TEST_TMPDIR}"
+  export CROSSOVER_BOTTLE="Elder Scrolls"
+
+  run env CROSSOVER_BOTTLE="Elder Scrolls" ESO_MAC_ADDONS="${mac}" HOME="${BATS_TEST_TMPDIR}" \
+    OPEN_LOG="${open_log}" WINE_LOG="${wine_log}" bash -c '
+    source "'"${REPO_ROOT}"'/lib/common.sh"
+    source "'"${REPO_ROOT}"'/lib/log.sh"
+    source "'"${REPO_ROOT}"'/lib/crossover.sh"
+    source "'"${REPO_ROOT}"'/lib/eso_paths.sh"
+    source "'"${REPO_ROOT}"'/lib/eso_runtime.sh"
+    crossover_wine_bin() { printf "%s\n" "/bin/true"; }
+    crossover_bottle_process_lines() {
+      printf "%s\n" "/path/TamrielTradeCentre/Client/Client.exe"
+    }
+    eso_awake_on() { return 0; }
+    eso_focus_dnd_on() { return 0; }
+    open() { printf "%s\n" "$*" >>"${OPEN_LOG}"; }
+    nohup() { printf "%s\n" "$*" >>"${WINE_LOG}"; }
+    disown() { return 0; }
+    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on eso_focus_dnd_on open nohup disown
+    eso_start
+  '
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"skipping TTC"* ]]
+  grep -q -- '-applaunch' "$wine_log"
+  grep -q -- '306130' "$wine_log"
+  [[ ! -s "$open_log" ]]
 }
 
 @test "crossover eso launch ttc fails when Client.exe missing" {
@@ -224,4 +350,18 @@ setup() {
   local hosts="${bottle_root}/drive_c/windows/system32/drivers/etc/hosts"
   grep -qF '# BEGIN solaegis-ttc' "$hosts"
   grep -qF '104.168.135.156 www.tamrieltradecentre.com' "$hosts"
+}
+
+@test "eso_focus helpers soft-succeed when macctl is absent from PATH" {
+  run env PATH="/usr/bin:/bin" HOME="${BATS_TEST_TMPDIR}" bash -c '
+    source "'"${REPO_ROOT}"'/lib/common.sh"
+    source "'"${REPO_ROOT}"'/lib/log.sh"
+    source "'"${REPO_ROOT}"'/lib/crossover.sh"
+    source "'"${REPO_ROOT}"'/lib/eso_paths.sh"
+    source "'"${REPO_ROOT}"'/lib/eso_runtime.sh"
+    eso_focus_dnd_on
+    eso_focus_restore
+  '
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"focus:"* ]]
 }
