@@ -53,6 +53,8 @@ tasks:
         ignore_error: true
       - cmd: '[ ! -x "{{.G95NC_MODE}}" ] || "{{.G95NC_MODE}}" game'
         ignore_error: true
+      - cmd: bash "{{.REPO_ROOT}}/scripts/eso/focus-dnd.sh" on
+        ignore_error: true
       - '{{.CROSSOVER_CLI}} eso start'
 
   stop:
@@ -61,6 +63,8 @@ tasks:
       CROSSOVER_BOTTLE: "{{.ESO_BOTTLE}}"
     cmds:
       - '{{.CROSSOVER_CLI}} eso stop {{.CLI_ARGS}}'
+      - cmd: bash "{{.REPO_ROOT}}/scripts/eso/focus-dnd.sh" off
+        ignore_error: true
       - cmd: '[ ! -x "{{.G95NC_MODE}}" ] || "{{.G95NC_MODE}}" work'
         ignore_error: true
 

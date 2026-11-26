@@ -33,8 +33,9 @@ task dune:doctor   # strict health check for the Dune bottle
 - Display sleep must stay inhibited while a game is running; `~/bin/awake` and
   `~/bin/awake-off` are the existing hooks for that — reuse them, don't
   reimplement `caffeinate` handling. `eso start` turns awake on; `eso stop`/`quit` turns it off.
-- Focus: `eso start` activates Do Not Disturb via `macctl focus mode activate`
-  (pushes prior mode); `eso stop`/`quit` runs `macctl focus stack restore`. Soft-fail
-  if macctl or Shortcuts mappings are missing.
+- Focus: `task eso:start` runs `scripts/eso/focus-dnd.sh on` (macctl activate Do Not
+  Disturb, pushes prior mode); `task eso:stop` runs `focus-dnd.sh off` (stack restore).
+  Soft-fail if macctl or Shortcuts mappings are missing. CLI `eso start`/`stop` do not
+  change Focus.
 - Bottle operations are slow and stateful. Prefer a doctor/health-check subcommand
   over re-running a full install to test a change.

@@ -118,10 +118,9 @@ setup() {
     crossover_bottle_process_lines() { return 0; }
     crossover_wineserver_running() { return 1; }
     eso_awake_off() { return 0; }
-    eso_focus_restore() { return 0; }
     export -f crossover_wine_bin crossover_wineboot_end crossover_wineserver_kill
     export -f crossover_bottle_kill_host_procs crossover_taskkill
-    export -f crossover_bottle_process_lines crossover_wineserver_running eso_awake_off eso_focus_restore
+    export -f crossover_bottle_process_lines crossover_wineserver_running eso_awake_off
     eso_quit
   '
   [ "$status" -eq 0 ]
@@ -158,12 +157,11 @@ setup() {
     crossover_wine_bin() { printf "%s\n" "/bin/true"; }
     crossover_bottle_process_lines() { return 0; }
     eso_awake_on() { return 0; }
-    eso_focus_dnd_on() { return 0; }
     open() { printf "%s\n" "$*" >>"${OPEN_LOG}"; }
     # Record wine argv synchronously (eso_start backgrounds nohup … &).
     nohup() { printf "%s\n" "$*" >>"${WINE_LOG}"; }
     disown() { return 0; }
-    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on eso_focus_dnd_on open nohup disown
+    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on open nohup disown
     eso_start
   '
   [ "$status" -eq 0 ]
@@ -206,11 +204,10 @@ setup() {
       printf "%s\n" "/path/eso64.exe" "/path/TamrielTradeCentre/Client/Client.exe"
     }
     eso_awake_on() { return 0; }
-    eso_focus_dnd_on() { return 0; }
     open() { printf "%s\n" "$*" >>"${OPEN_LOG}"; }
     nohup() { printf "%s\n" "$*" >>"${WINE_LOG}"; }
     disown() { return 0; }
-    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on eso_focus_dnd_on open nohup disown
+    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on open nohup disown
     eso_start
   '
   [ "$status" -eq 0 ]
@@ -243,11 +240,10 @@ setup() {
     crossover_wine_bin() { printf "%s\n" "/bin/true"; }
     crossover_bottle_process_lines() { printf "%s\n" "/path/eso64.exe"; }
     eso_awake_on() { return 0; }
-    eso_focus_dnd_on() { return 0; }
     open() { printf "%s\n" "$*" >>"${OPEN_LOG}"; }
     nohup() { printf "%s\n" "$*" >>"${WINE_LOG}"; }
     disown() { return 0; }
-    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on eso_focus_dnd_on open nohup disown
+    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on open nohup disown
     eso_start
   '
   [ "$status" -eq 0 ]
@@ -288,11 +284,10 @@ setup() {
       printf "%s\n" "/path/TamrielTradeCentre/Client/Client.exe"
     }
     eso_awake_on() { return 0; }
-    eso_focus_dnd_on() { return 0; }
     open() { printf "%s\n" "$*" >>"${OPEN_LOG}"; }
     nohup() { printf "%s\n" "$*" >>"${WINE_LOG}"; }
     disown() { return 0; }
-    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on eso_focus_dnd_on open nohup disown
+    export -f crossover_wine_bin crossover_bottle_process_lines eso_awake_on open nohup disown
     eso_start
   '
   [ "$status" -eq 0 ]
@@ -350,18 +345,4 @@ setup() {
   local hosts="${bottle_root}/drive_c/windows/system32/drivers/etc/hosts"
   grep -qF '# BEGIN solaegis-ttc' "$hosts"
   grep -qF '104.168.135.156 www.tamrieltradecentre.com' "$hosts"
-}
-
-@test "eso_focus helpers soft-succeed when macctl is absent from PATH" {
-  run env PATH="/usr/bin:/bin" HOME="${BATS_TEST_TMPDIR}" bash -c '
-    source "'"${REPO_ROOT}"'/lib/common.sh"
-    source "'"${REPO_ROOT}"'/lib/log.sh"
-    source "'"${REPO_ROOT}"'/lib/crossover.sh"
-    source "'"${REPO_ROOT}"'/lib/eso_paths.sh"
-    source "'"${REPO_ROOT}"'/lib/eso_runtime.sh"
-    eso_focus_dnd_on
-    eso_focus_restore
-  '
-  [ "$status" -eq 0 ]
-  [[ "$output" != *"focus:"* ]]
 }

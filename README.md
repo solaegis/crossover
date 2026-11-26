@@ -183,8 +183,8 @@ tests/
 | `task eso:doctor` | Strict ESO bottle health check |
 | `task eso:paths` | Resolved Mac/Windows/bottle paths |
 | `task eso:status` | Bottle process status (eso64 / TTC / steam; argv + lsof-scoped) |
-| `task eso:start` | Start Steam + ESO (`-applaunch 306130`) + TTC (detached); awake on; Focus → Do Not Disturb via [macctl](https://github.com/solaegis/macctl) (soft-fail) |
-| `task eso:stop` | Clean bottle exit (`-- --keep-steam` for softer quit); awake off; restore prior Focus via macctl stack |
+| `task eso:start` | Start Steam + ESO (`-applaunch 306130`) + TTC (detached); awake on; Focus → Do Not Disturb via [macctl](https://github.com/solaegis/macctl) (`scripts/eso/focus-dnd.sh`, soft-fail) |
+| `task eso:stop` | Clean bottle exit (`-- --keep-steam` for softer quit); awake off; restore prior Focus via macctl stack (`focus-dnd.sh off`) |
 | `task eso:launch:minion` | Launch native Minion.app (macOS) |
 | `task eso:launch:ttc` | Launch Tamriel Trade Centre Client only |
 | `task eso:fix-ttc-net` | Pin TTC hosts + probe host/Wine DNS (ErrorLog) |

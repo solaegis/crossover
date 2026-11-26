@@ -186,41 +186,6 @@ eso_awake_on() {
   fi
 }
 
-# macctl Focus mode for play sessions (override with ESO_FOCUS_DND_MODE).
-: "${ESO_FOCUS_DND_MODE:=com.apple.donotdisturb.mode.default}"
-
-# Push current Focus onto macctl's restore stack and activate Do Not Disturb.
-# Soft-fail like awake: missing macctl or activate failure never aborts start.
-eso_focus_dnd_on() {
-  if [[ "$(uname -s)" != "Darwin" ]]; then
-    return 0
-  fi
-  if ! command -v macctl >/dev/null 2>&1; then
-    return 0
-  fi
-  if macctl focus mode activate "${ESO_FOCUS_DND_MODE}" >/dev/null 2>&1; then
-    log_info "focus: Do Not Disturb on"
-  else
-    log_warn "focus: could not activate Do Not Disturb (macctl)"
-  fi
-}
-
-# Pop macctl's Focus restore stack (prior mode, or clear if none was active).
-# Soft-fail: missing macctl, empty stack, or restore failure never aborts quit.
-eso_focus_restore() {
-  if [[ "$(uname -s)" != "Darwin" ]]; then
-    return 0
-  fi
-  if ! command -v macctl >/dev/null 2>&1; then
-    return 0
-  fi
-  if macctl focus stack restore >/dev/null 2>&1; then
-    log_info "focus: restored prior mode"
-  else
-    log_warn "focus: could not restore prior mode (macctl)"
-  fi
-}
-
 # BetterDisplay.app path for g95nc-mode (task eso:start). Override with
 # ESO_BETTERDISPLAY_APP (tests + non-standard install); empty/missing = skip.
 eso_betterdisplay_app_path() {
@@ -357,7 +322,6 @@ eso_start() {
 
   log_info "=== eso start (bottle: ${CROSSOVER_BOTTLE}) ==="
   eso_awake_on
-  eso_focus_dnd_on
 
   if [[ "$eso_n" -eq 0 ]]; then
     _eso_start_applaunch_detached
@@ -462,7 +426,6 @@ eso_quit_game_only() {
   sleep 1
   eso_clear_ttc_lock
   eso_awake_off
-  eso_focus_restore
 }
 
 eso_quit_full() {
@@ -491,7 +454,6 @@ eso_quit_full() {
   fi
   eso_clear_ttc_lock
   eso_awake_off
-  eso_focus_restore
 }
 
 eso_quit() {

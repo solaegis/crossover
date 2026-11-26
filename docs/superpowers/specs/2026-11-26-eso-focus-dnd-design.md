@@ -87,10 +87,7 @@ repo does not own a parallel Focus state file.
   `task eso:stop` → prior Focus restored; second start while DND active does
   not grow the stack incorrectly.
 
-## Current-tree note
+## Implementation note
 
-`main` already contains CLI-level helpers (`eso_focus_dnd_on` /
-`eso_focus_restore` inside `eso_start` / `eso_quit`). That placement conflicts
-with this design's Taskfile-only decision. Implementation must **move** Focus
-hooks to `task eso:start` / `eso:stop` and remove them from the CLI path (or
-leave no-op stubs only if needed for test exports), then align docs/tests.
+Resolved: Focus lives in `scripts/eso/focus-dnd.sh` and `taskfiles/eso.yaml`
+only. CLI `eso_start` / `eso_quit` no longer change Focus.
